@@ -190,7 +190,21 @@ describe('AI Knowledge Inbox API', () => {
       });
       assert.equal(missRes.status, 200);
       assert.deepEqual(missRes.body.sources, []);
-      assert.equal(missRes.body.answer, 'I could not find this information in your saved content.');
+      assert.equal(missRes.body.answer, "I couldn't find this information in your saved knowledge.");
+
+      // Verify follow-up history enriches retrieval for short contextual queries
+      const followUp = await ctx.jsonRequest('/query', {
+        method: 'POST',
+        body: JSON.stringify({
+          question: 'explain more',
+          history: [
+            { role: 'user', content: 'sqlite pgvector' },
+            { role: 'assistant', content: 'We use sqlite now and pgvector later [1].' },
+          ],
+        }),
+      });
+      assert.equal(followUp.status, 200);
+      assert.equal(followUp.body.sources[0].title, 'SQLite & pgvector');
 
       assert.equal(ctx.db.countChunksForItem(savedIds[0]), 1);
       const del = await ctx.jsonRequest(`/items/${savedIds[0]}`, { method: 'DELETE' });

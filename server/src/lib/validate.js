@@ -133,5 +133,21 @@ export function validateQueryPayload(body, config) {
     topK = parsed;
   }
 
-  return { question, topK };
+  let history = [];
+  if (body.history !== undefined) {
+    if (!Array.isArray(body.history)) {
+      throw new AppError(400, 'INVALID_HISTORY', 'Field "history" must be an array of messages.');
+    }
+
+    history = body.history
+      .filter((msg) => msg && (msg.role === 'user' || msg.role === 'assistant') && typeof msg.content === 'string')
+      .map((msg) => ({
+        role: msg.role,
+        content: msg.content.trim().slice(0, config.maxQuestionChars),
+      }))
+      .filter((msg) => msg.content.length > 0)
+      .slice(-6);
+  }
+
+  return { question, topK, history };
 }

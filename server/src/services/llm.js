@@ -1,22 +1,31 @@
 import { AppError } from '../lib/errors.js';
 import { detectProvider } from './embeddings.js';
 
-function buildPrompt(question, matches) {
+export const NOT_FOUND_MESSAGE = "I couldn't find this information in your saved knowledge.";
+
+function buildPrompt(question, matches, history = []) {
   const contextBlocks = matches.map((m, idx) => {
     const label = m.sourceUrl ? `${m.title} (${m.sourceUrl})` : m.title;
     return `[${idx + 1}] Source ID: ${m.itemId} | Title: ${label}\n${m.chunkText}`;
   });
+
+  const priorTurns = history.map((turn) => ({
+    role: turn.role,
+    content: turn.content,
+  }));
 
   return [
     {
       role: 'system',
       content:
         'You answer questions using ONLY the numbered context snippets provided below. ' +
+        'You may use previous chat turns solely to understand what a follow-up question refers to, ' +
+        'never as an independent source of facts. ' +
         'Cite supporting snippets inline with [1], [2], or [3]. ' +
-        'If the provided snippets do not contain enough information to answer the question, respond exactly: ' +
-        '"I could not find this information in your saved content." ' +
+        `If the provided snippets do not contain enough information to answer the question, respond exactly: "${NOT_FOUND_MESSAGE}" ` +
         'Never invent facts or use outside knowledge.',
     },
+    ...priorTurns,
     {
       role: 'user',
       content: `Context:\n${contextBlocks.join('\n\n')}\n\nQuestion: ${question}`,
@@ -32,7 +41,7 @@ export function createLlmClient(config, logger) {
     provider: configured ? detectProvider(config.openaiBaseUrl, config.chatModel) : 'unconfigured',
     model: config.chatModel,
 
-    async generateAnswer(question, matches) {
+    async generateAnswer(question, matches, history = []) {
       if (!config.openaiApiKey) {
         throw new AppError(
           503,
@@ -57,7 +66,7 @@ export function createLlmClient(config, logger) {
           body: JSON.stringify({
             model: config.chatModel,
             temperature: 0.1,
-            messages: buildPrompt(question, matches),
+            messages: buildPrompt(question, matches, history),
           }),
         });
       } catch (err) {

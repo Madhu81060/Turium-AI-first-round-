@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { runQuery } from '../api.js';
 
 function timeLabel() {
@@ -15,10 +15,17 @@ function timeLabel() {
 export function useQuery() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const messagesRef = useRef([]);
+  messagesRef.current = messages;
 
   const ask = useCallback(async (question, topK = 3) => {
     const trimmed = question.trim();
     if (!trimmed) return null;
+
+    const history = messagesRef.current
+      .filter((msg) => msg.role === 'user' || msg.role === 'assistant')
+      .slice(-6)
+      .map((msg) => ({ role: msg.role, content: msg.text }));
 
     const now = timeLabel();
     const userMsg = {
@@ -32,7 +39,7 @@ export function useQuery() {
     setLoading(true);
 
     try {
-      const res = await runQuery({ question: trimmed, topK });
+      const res = await runQuery({ question: trimmed, topK, history });
       const assistantMsg = {
         id: `a-${Date.now()}`,
         role: 'assistant',

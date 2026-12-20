@@ -138,8 +138,8 @@ POST /query
   -> embed question
   -> cosine similarity scan over chunks from the same embedding model
   -> keep top 3 chunks above RETRIEVAL_MIN_SCORE (0.35)
-  -> if nothing qualifies, return "I could not find this information in your saved content."
-  -> pass numbered snippets + question to the LLM with strict grounding prompt
+  -> if nothing qualifies, return "I couldn't find this information in your saved knowledge."
+  -> pass numbered snippets + question (+ optional recent chat history for follow-ups) to the LLM
   -> return answer with source IDs, citations, and snippets
 ```
 

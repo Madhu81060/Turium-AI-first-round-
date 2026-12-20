@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { chunkText } from './chunker.js';
 import { fetchUrlContent } from './fetcher.js';
+import { NOT_FOUND_MESSAGE } from './llm.js';
 import { searchChunks } from './vectorStore.js';
 
 function deriveNoteTitle(content) {
@@ -92,7 +93,7 @@ export function createRagService({ db, config, logger, embeddings, llm }) {
       });
     },
 
-    async answerQuestion({ question, topK }) {
+    async answerQuestion({ question, topK, history = [] }) {
       const totalItems = db.countItems();
       if (totalItems === 0) {
         return {
@@ -108,7 +109,12 @@ export function createRagService({ db, config, logger, embeddings, llm }) {
         };
       }
 
-      const [queryVector] = await embeddings.embedTexts([question]);
+      // Include the last user question when embedding a follow-up so pronouns
+      // like "it" or "that point" still match the right saved chunks.
+      const lastUserTurn = [...history].reverse().find((m) => m.role === 'user');
+      const retrievalQuery = lastUserTurn ? `${lastUserTurn.content}\n${question}` : question;
+
+      const [queryVector] = await embeddings.embedTexts([retrievalQuery]);
       const allChunks = db.getAllChunks();
       const matches = searchChunks({
         chunks: allChunks,
@@ -126,7 +132,7 @@ export function createRagService({ db, config, logger, embeddings, llm }) {
         });
 
         return {
-          answer: 'I could not find this information in your saved content.',
+          answer: NOT_FOUND_MESSAGE,
           sources: [],
           meta: {
             provider: llm.provider,
@@ -138,9 +144,9 @@ export function createRagService({ db, config, logger, embeddings, llm }) {
         };
       }
 
-      const answer = await llm.generateAnswer(question, matches);
+      const answer = await llm.generateAnswer(question, matches, history);
       const isNotFound =
-        answer.trim().toLowerCase() === 'i could not find this information in your saved content.';
+        answer.trim().toLowerCase() === NOT_FOUND_MESSAGE.toLowerCase();
 
       logger.info('query.answered', {
         questionLength: question.length,

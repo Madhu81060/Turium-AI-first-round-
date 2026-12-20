@@ -49,12 +49,13 @@ export function deleteItemById(id) {
   });
 }
 
-export function runQuery({ question, topK }) {
+export function runQuery({ question, topK, history }) {
   return request('/query', {
     method: 'POST',
     body: JSON.stringify({
       question,
       ...(topK ? { topK } : {}),
+      ...(history?.length ? { history } : {}),
     }),
   });
 }
